@@ -1,0 +1,47 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "rocketmq.fullname" . }}-nameserver
+  labels:
+    {{- include "rocketmq.labels" . | nindent 4 }}
+    app.kubernetes.io/component: nameserver
+spec:
+  serviceName: {{ include "rocketmq.fullname" . }}-nameserver-headless
+  replicas: {{ .Values.nameserver.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "rocketmq.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: nameserver
+  template:
+    metadata:
+      labels:
+        {{- include "rocketmq.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: nameserver
+    spec:
+      serviceAccountName: {{ include "rocketmq.serviceAccountName" . }}
+      containers:
+      - name: nameserver
+        image: "{{ .Values.nameserver.image.repository }}:{{ .Values.nameserver.image.tag }}"
+        imagePullPolicy: {{ .Values.nameserver.image.pullPolicy }}
+        command:
+          - sh
+          - mqnamesrv
+        ports:
+        - name: main
+          containerPort: 9876
+          protocol: TCP
+        env:
+        - name: JAVA_OPT_EXT
+          value: "-Duser.home=/home/rocketmq -Xms256m -Xmx256m -Xmn256m"
+        resources:
+          {{- toYaml .Values.nameserver.resources | nindent 10 }}
+        livenessProbe:
+          tcpSocket:
+            port: 9876
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        readinessProbe:
+          tcpSocket:
+            port: 9876
+          initialDelaySeconds: 10
+          periodSeconds: 5

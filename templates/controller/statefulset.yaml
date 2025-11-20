@@ -1,0 +1,80 @@
+{{- if .Values.controller.enabled }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "rocketmq.fullname" . }}-controller
+  labels:
+    {{- include "rocketmq.labels" . | nindent 4 }}
+    app.kubernetes.io/component: controller
+spec:
+  serviceName: {{ include "rocketmq.fullname" . }}-controller-headless
+  replicas: {{ .Values.controller.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "rocketmq.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: controller
+  template:
+    metadata:
+      labels:
+        {{- include "rocketmq.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: controller
+    spec:
+      serviceAccountName: {{ include "rocketmq.serviceAccountName" . }}
+      containers:
+      - name: controller
+        image: "{{ .Values.controller.image.repository }}:{{ .Values.controller.image.tag }}"
+        imagePullPolicy: {{ .Values.controller.image.pullPolicy }}
+        command:
+          - sh
+          - '-c'
+          - >
+            cp /home/rocketmq/controller1.conf /home/rocketmq/controller.conf &&
+            controllerDLegerSelfId="n${HOSTNAME##*-}" && 
+            echo "controllerDLegerSelfId = ${controllerDLegerSelfId}" >> /home/rocketmq/controller.conf && 
+            sh ./mqcontroller -c /home/rocketmq/controller.conf
+        ports:
+        - name: main
+          containerPort: 9878
+          protocol: TCP
+        env:
+        - name: NAMESRV_ADDR
+          value: {{ include "rocketmq.nameserver.addr" . }}
+        - name: JAVA_OPT_EXT
+          value: "-Duser.home=/home/rocketmq -Xms256m -Xmx256m"
+        volumeMounts:
+        - name: controller-storage
+          mountPath: /home/rocketmq/logs
+          subPath: logs
+        - name: controller-storage
+          mountPath: /home/rocketmq/store
+          subPath: store
+        - name: controller-config
+          mountPath: /home/rocketmq/controller1.conf
+          subPath: controller.conf
+        resources:
+          {{- toYaml .Values.controller.resources | nindent 10 }}
+      volumes:
+      - name: controller-config
+        configMap:
+          name: {{ include "rocketmq.fullname" . }}-controller-config
+  {{- if .Values.controller.persistence.enabled }}
+  volumeClaimTemplates:
+  - metadata:
+      name: controller-storage
+    spec:
+      accessModes: [ "ReadWriteOnce" ]
+      {{- if .Values.controller.persistence.storageClass }}
+      {{- if (eq "-" .Values.controller.persistence.storageClass) }}
+      storageClassName: ""
+      {{- else }}
+      storageClassName: {{ .Values.controller.persistence.storageClass }}
+      {{- end }}
+      {{- end }}
+      resources:
+        requests:
+          storage: {{ .Values.controller.persistence.size }}
+  {{- else }}
+      - name: controller-storage
+        emptyDir: {}
+  {{- end }}
+{{- end }}

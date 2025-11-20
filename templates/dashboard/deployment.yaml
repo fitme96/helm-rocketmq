@@ -1,0 +1,44 @@
+{{- if .Values.dashboard.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "rocketmq.fullname" . }}-dashboard
+spec:
+  replicas: {{ .Values.dashboard.replicaCount }}
+  selector:
+    matchLabels:
+      app: rocketmq
+      component: dashboard
+  template:
+    metadata:
+      labels:
+        app: rocketmq
+        component: dashboard
+    spec:
+      volumes:
+        - name: dashboard-cm
+          configMap:
+            name: rocketmq-dashboard-cm
+            items:
+              - key: users.properties
+                path: users.properties
+            defaultMode: 420
+      containers:
+        - name: dashboard
+          image: "{{ .Values.dashboard.image.repository }}:{{ .Values.dashboard.image.tag }}"
+          imagePullPolicy: {{ .Values.dashboard.image.pullPolicy }}
+          ports:
+            - containerPort: 8082
+          env:
+            - name: JAVA_OPTS
+              value: "-Drocketmq.namesrv.addr={{ include "rocketmq.nameserver.addr" $ }} -Drocketmq.config.accessKey={{ .Values.acl.accessKey }} -Drocketmq.config.secretKey={{ .Values.acl.secretKey }}"
+            - name: rocketmq.config.loginRequired
+              value: 'true'
+            - name: rocketmq.config.dataPath
+              value: /tmp/rocketmq-console/data
+          volumeMounts:
+            - name: dashboard-cm
+              mountPath: /tmp/rocketmq-console/data/users.properties
+              subPath: users.properties
+            
+{{- end }}

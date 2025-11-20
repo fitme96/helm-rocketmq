@@ -1,0 +1,99 @@
+{{- range $group := .Values.broker.groups }}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "rocketmq.fullname" $ }}-{{ $group.name }}
+  labels:
+    {{- include "rocketmq.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: broker
+    broker-group: {{ $group.name }}
+spec:
+  serviceName: {{ include "rocketmq.fullname" $ }}-{{ $group.name }}
+  replicas: {{ $group.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "rocketmq.selectorLabels" $ | nindent 6 }}
+      app.kubernetes.io/component: broker
+      broker-group: {{ $group.name }}
+  template:
+    metadata:
+      labels:
+        {{- include "rocketmq.selectorLabels" $ | nindent 8 }}
+        app.kubernetes.io/component: broker
+        broker-group: {{ $group.name }}
+    spec:
+      serviceAccountName: {{ include "rocketmq.serviceAccountName" $ }}
+      containers:
+      - name: broker
+        image: "{{ $.Values.broker.image.repository }}:{{ $.Values.broker.image.tag }}"
+        imagePullPolicy: {{ $.Values.broker.image.pullPolicy }}
+        command:
+          - sh
+          - mqbroker
+          - -c
+          - /home/rocketmq/conf/broker.conf
+        ports:
+        - name: main
+          containerPort: 10911
+          protocol: TCP
+        - name: ha
+          containerPort: 10912
+          protocol: TCP
+        - name: listen
+          containerPort: 10909
+          protocol: TCP
+        env:
+        - name: NAMESRV_ADDR
+          value: {{ include "rocketmq.nameserver.addr" $ }}
+        - name: BROKER_NAME
+          value: "{{ $group.name }}"
+        - name: JAVA_OPT_EXT
+          value: "-Duser.home=/home/rocketmq -Xms256m -Xmx256m -Xmn256m"
+        volumeMounts:
+        - name: broker-storage
+          mountPath: /home/rocketmq/logs
+          subPath: logs
+        - name: broker-storage
+          mountPath: /home/rocketmq/store
+          subPath: store
+        - name: broker-config
+          mountPath: /home/rocketmq/conf/broker.conf
+          subPath: broker.conf
+        resources:
+          {{- toYaml $.Values.broker.resources.master | nindent 10 }}
+        livenessProbe:
+          tcpSocket:
+            port: 10911
+          initialDelaySeconds: 60
+          periodSeconds: 10
+        readinessProbe:
+          tcpSocket:
+            port: 10911
+          initialDelaySeconds: 30
+          periodSeconds: 5
+      volumes:
+      - name: broker-config
+        configMap:
+          name: {{ include "rocketmq.fullname" $ }}-config
+  {{- if $.Values.broker.persistence.enabled }}
+  volumeClaimTemplates:
+  - metadata:
+      name: broker-storage
+    spec:
+      accessModes: [ "ReadWriteOnce" ]
+      {{- if $.Values.broker.persistence.storageClass }}
+      {{- if (eq "-" $.Values.broker.persistence.storageClass) }}
+      storageClassName: ""
+      {{- else }}
+      storageClassName: {{ $.Values.broker.persistence.storageClass }}
+      {{- end }}
+      {{- end }}
+      resources:
+        requests:
+          storage: {{ $.Values.broker.persistence.size }}
+  {{- else }}
+      - name: broker-storage
+        emptyDir: {}
+  {{- end }}
+{{- end }}

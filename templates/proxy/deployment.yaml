@@ -1,0 +1,63 @@
+{{- if .Values.proxy.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "rocketmq.fullname" . }}-proxy
+  labels:
+    {{- include "rocketmq.labels" . | nindent 4 }}
+    app.kubernetes.io/component: proxy
+spec:
+  replicas: {{ .Values.proxy.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "rocketmq.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: proxy
+  template:
+    metadata:
+      labels:
+        {{- include "rocketmq.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: proxy
+    spec:
+      serviceAccountName: {{ include "rocketmq.serviceAccountName" . }}
+      containers:
+      - name: proxy
+        image: "{{ .Values.proxy.image.repository }}:{{ .Values.proxy.image.tag }}"
+        imagePullPolicy: {{ .Values.proxy.image.pullPolicy }}
+        command:
+          - sh
+          - mqproxy
+          - -pc
+          - /home/rocketmq/conf/rmq-proxy.json
+        ports:
+        - name: grpc
+          containerPort: 8081
+          protocol: TCP
+        - name: remoting
+          containerPort: 8080
+          protocol: TCP
+        env:
+        - name: NAMESRV_ADDR
+          value: {{ include "rocketmq.nameserver.addr" . }}
+        - name: JAVA_OPT_EXT
+          value: "-Duser.home=/home/rocketmq -Xms512m -Xmx512m -Xmn512m"
+        volumeMounts:
+        - name: proxy-config
+          mountPath: /home/rocketmq/conf/rmq-proxy.json
+          subPath: rmq-proxy.json
+        resources:
+          {{- toYaml .Values.proxy.resources | nindent 10 }}
+        livenessProbe:
+          tcpSocket:
+            port: 8081
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        readinessProbe:
+          tcpSocket:
+            port: 8081
+          initialDelaySeconds: 10
+          periodSeconds: 5
+      volumes:
+      - name: proxy-config
+        configMap:
+          name: {{ include "rocketmq.fullname" . }}-proxy-config
+{{- end }}

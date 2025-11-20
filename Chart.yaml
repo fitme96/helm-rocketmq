@@ -1,0 +1,15 @@
+apiVersion: v2
+name: rocketmq
+description: A Helm chart for Apache RocketMQ with Controller, Proxy and Multi Master-Slave Brokers
+type: application
+version: 1.0.0
+appVersion: "5.3.3"
+keywords:
+  - rocketmq
+  - messaging
+  - message-queue
+home: https://rocketmq.apache.org/
+sources:
+  - https://github.com/apache/rocketmq
+maintainers:
+  - name: RocketMQ Team

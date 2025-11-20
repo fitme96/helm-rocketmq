@@ -1,0 +1,171 @@
+## RocketMQ Helm Chart Configuration
+## 支持 Controller + Proxy + 多 Master-Slave Broker 模式
+
+## 全局配置
+global:
+  storageClass: "newssd-nfs-client"
+  
+## NameServer 配置
+nameserver:
+  replicaCount: 2
+  image:
+    repository: harborexternal.yearrow.com:8012/tools/apache/rocketmq
+    tag: 5.3.3
+    pullPolicy: IfNotPresent
+  
+  resources:
+    limits:
+      cpu: 100m
+      memory: 512Mi
+    requests:
+      cpu: 50m
+      memory: 256Mi
+  
+  service:
+    type: ClusterIP
+    port: 9876
+
+## Controller 配置 (用于自动主从切换)
+controller:
+  enabled: true
+  replicaCount: 3  # 建议奇数个，用于选举
+  image:
+    repository: harborexternal.yearrow.com:8012/tools/apache/rocketmq
+    tag: 5.3.3
+    pullPolicy: IfNotPresent
+  
+  resources:
+    limits:
+      cpu: 50m
+      memory: 512Mi
+    requests:
+      cpu: 25m
+      memory: 256Mi
+  
+  service:
+    type: ClusterIP
+    port: 9878
+  
+  persistence:
+    enabled: true
+    size: 10Gi
+    storageClass: ""
+  
+  config:
+    controllerDLegerGroup: "group1"
+    enableElectUncleanMaster: false
+    notifyBrokerRoleChanged: true
+
+## Broker 配置 - 支持多组 Master-Slave
+broker:
+  groups:
+    # Broker 组 1
+    - name: broker-a
+      replicaCount: 2
+    
+    # Broker 组 2
+    - name: broker-b
+      replicaCount: 2
+  
+  image:
+    repository: harborexternal.yearrow.com:8012/tools/apache/rocketmq
+    tag: 5.3.3
+    pullPolicy: IfNotPresent
+  
+  resources:
+    master:
+      limits:
+        cpu: 200m
+        memory: 512Mi
+      requests:
+        cpu: 100m
+        memory: 256Mi
+    slave:
+      limits:
+        cpu: 200m
+        memory: 512Mi
+      requests:
+        cpu: 100m
+        memory: 256Mi
+  
+  persistence:
+    enabled: true
+    size: 50Gi
+    storageClass: ""
+  
+  service:
+    type: ClusterIP
+    port: 10911
+    haPort: 10912
+    listenPort: 10909
+  
+  config:
+    # Broker 通用配置
+    deleteWhen: "04"
+    fileReservedTime: 48
+    flushDiskType: ASYNC_FLUSH
+    # 启用 Controller 模式
+    enableControllerMode: true
+
+## Proxy 配置
+proxy:
+  enabled: true
+  replicaCount: 1
+  image:
+    repository: harborexternal.yearrow.com:8012/tools/apache/rocketmq
+    tag: 5.3.3
+    pullPolicy: IfNotPresent
+  
+  resources:
+    limits:
+      cpu: 100m
+      memory: 1Gi
+    requests:
+      cpu: 50m
+      memory: 256Mi
+  
+  service:
+    type: ClusterIP
+    grpcPort: 8081
+    remotingPort: 8080
+  
+  config:
+    # Proxy 模式: LOCAL 或 CLUSTER
+    proxyMode: "CLUSTER"
+    # gRPC 配置
+    grpcServerPort: 8081
+    remotingListenPort: 8080
+acl:
+  enabled: true
+  accessKey: yearrow
+  secretKey: yearrow
+
+## 监控配置
+dashboard:
+  enabled: true
+  replicaCount: 1
+  image:
+    repository: harborexternal.yearrow.com:8012/tools/apacherocketmq/rocketmq-dashboard
+    tag: latest
+    pullPolicy: IfNotPresent
+  
+  service:
+    type: ClusterIP
+    port: 8080
+  user: admin
+  passwd: admin
+  
+  ingress:
+    enabled: false
+    className: nginx
+    annotations: {}
+    hosts:
+      - host: rocketmq-dashboard.local
+        paths:
+          - path: /
+            pathType: Prefix
+
+## ServiceAccount 配置
+serviceAccount:
+  create: true
+  name: ""

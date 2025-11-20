@@ -1,0 +1,27 @@
+{{- if .Values.proxy.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "rocketmq.fullname" . }}-proxy-config
+  labels:
+    {{- include "rocketmq.labels" . | nindent 4 }}
+    app.kubernetes.io/component: proxy
+data:
+  rmq-proxy.json: |
+    {
+      "rocketMQClusterName": "DefaultCluster",
+      "nameSrvAddr": "{{ include "rocketmq.nameserver.addr" . }}",
+      "proxyMode": "{{ .Values.proxy.config.proxyMode }}",
+      "grpcServerPort": {{ .Values.proxy.config.grpcServerPort }},
+      "remotingListenPort": {{ .Values.proxy.config.remotingListenPort }},
+      "authenticationEnabled": true,
+      "authenticationProvider": "org.apache.rocketmq.auth.authentication.provider.DefaultAuthenticationProvider",
+      "authenticationMetadataProvider": "org.apache.rocketmq.proxy.auth.ProxyAuthenticationMetadataProvider",
+      "innerClientAuthenticationCredentials": "{\"accessKey\":\"{{ .Values.acl.accessKey }}\", \"secretKey\":\"{{ .Values.acl.secretKey }}\"}",
+      "enableAclRpcHookForClusterMode": true,
+      "authorizationEnabled": true,
+      "authorizationProvider": "org.apache.rocketmq.auth.authorization.provider.DefaultAuthorizationProvider",
+      "authorizationMetadataProvider": "org.apache.rocketmq.proxy.auth.ProxyAuthorizationMetadataProvider",
+      "migrateAuthFromV1Enabled": true
+    }
+{{- end }}
