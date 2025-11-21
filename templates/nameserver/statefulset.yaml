@@ -23,9 +23,8 @@ spec:
       - name: nameserver
         image: "{{ .Values.nameserver.image.repository }}:{{ .Values.nameserver.image.tag }}"
         imagePullPolicy: {{ .Values.nameserver.image.pullPolicy }}
-        command:
-          - sh
-          - mqnamesrv
+        args:
+          - nameserver
         ports:
         - name: main
           containerPort: 9876
@@ -33,6 +32,10 @@ spec:
         env:
         - name: JAVA_OPT_EXT
           value: "-Duser.home=/home/rocketmq -Xms256m -Xmx256m -Xmn256m"
+        volumeMounts:
+        - name: broker-config
+          mountPath: /home/rocketmq/rocketmq-5.3.3/bin/docker-entrypoint.sh
+          subPath: docker-entrypoint.sh
         resources:
           {{- toYaml .Values.nameserver.resources | nindent 10 }}
         livenessProbe:
@@ -45,3 +48,8 @@ spec:
             port: 9876
           initialDelaySeconds: 10
           periodSeconds: 5
+      volumes:
+      - name: broker-config
+        configMap:
+          name: {{ include "rocketmq.fullname" $ }}-config
+          defaultMode: 493

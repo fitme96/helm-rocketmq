@@ -16,7 +16,7 @@ nameserver:
   resources:
     limits:
       cpu: 100m
-      memory: 512Mi
+      memory: 1Gi
     requests:
       cpu: 50m
       memory: 256Mi
@@ -37,7 +37,7 @@ controller:
   resources:
     limits:
       cpu: 50m
-      memory: 512Mi
+      memory: 1Gi
     requests:
       cpu: 25m
       memory: 256Mi
@@ -71,22 +71,6 @@ broker:
     repository: harborexternal.yearrow.com:8012/tools/apache/rocketmq
     tag: 5.3.3
     pullPolicy: IfNotPresent
-  
-  resources:
-    master:
-      limits:
-        cpu: 200m
-        memory: 512Mi
-      requests:
-        cpu: 100m
-        memory: 256Mi
-    slave:
-      limits:
-        cpu: 200m
-        memory: 512Mi
-      requests:
-        cpu: 100m
-        memory: 256Mi
   
   persistence:
     enabled: true
@@ -137,8 +121,10 @@ proxy:
     remotingListenPort: 8080
 acl:
   enabled: true
-  accessKey: yearrow
-  secretKey: yearrow
+  accessKey: MavZ7xvfzO
+  secretKey: e3AQi2XjJ6sRdTw
+  user: yearrow
+  passwd: yearrow123
 
 ## 监控配置
 dashboard:

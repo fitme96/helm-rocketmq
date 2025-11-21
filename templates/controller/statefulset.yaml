@@ -24,14 +24,10 @@ spec:
       - name: controller
         image: "{{ .Values.controller.image.repository }}:{{ .Values.controller.image.tag }}"
         imagePullPolicy: {{ .Values.controller.image.pullPolicy }}
-        command:
-          - sh
-          - '-c'
-          - >
-            cp /home/rocketmq/controller1.conf /home/rocketmq/controller.conf &&
-            controllerDLegerSelfId="n${HOSTNAME##*-}" && 
-            echo "controllerDLegerSelfId = ${controllerDLegerSelfId}" >> /home/rocketmq/controller.conf && 
-            sh ./mqcontroller -c /home/rocketmq/controller.conf
+        args:
+          - controller
+          - -c
+          - /home/rocketmq/controller.conf
         ports:
         - name: main
           containerPort: 9878
@@ -48,31 +44,35 @@ spec:
         - name: controller-storage
           mountPath: /home/rocketmq/store
           subPath: store
-        - name: controller-config
-          mountPath: /home/rocketmq/controller1.conf
-          subPath: controller.conf
+        - name: broker-config
+          mountPath: /home/rocketmq/controller-base.conf
+          subPath: controller-base.conf
+        - name: broker-config
+          mountPath: /home/rocketmq/rocketmq-5.3.3/bin/docker-entrypoint.sh
+          subPath: docker-entrypoint.sh
         resources:
-          {{- toYaml .Values.controller.resources | nindent 10 }}
+          {{- toYaml .Values.nameserver.resources | nindent 10 }}
       volumes:
-      - name: controller-config
+      - name: broker-config
         configMap:
-          name: {{ include "rocketmq.fullname" . }}-controller-config
-  {{- if .Values.controller.persistence.enabled }}
+          name: {{ include "rocketmq.fullname" $ }}-config
+          defaultMode: 493
+  {{- if $.Values.controller.persistence.enabled }}
   volumeClaimTemplates:
   - metadata:
       name: controller-storage
     spec:
       accessModes: [ "ReadWriteOnce" ]
-      {{- if .Values.controller.persistence.storageClass }}
+      {{- if $.Values.controller.persistence.storageClass }}
       {{- if (eq "-" .Values.controller.persistence.storageClass) }}
       storageClassName: ""
       {{- else }}
-      storageClassName: {{ .Values.controller.persistence.storageClass }}
+      storageClassName: {{ $.Values.controller.persistence.storageClass }}
       {{- end }}
       {{- end }}
       resources:
         requests:
-          storage: {{ .Values.controller.persistence.size }}
+          storage: {{ $.Values.controller.persistence.size }}
   {{- else }}
       - name: controller-storage
         emptyDir: {}

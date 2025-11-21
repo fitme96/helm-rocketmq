@@ -28,11 +28,10 @@ spec:
       - name: broker
         image: "{{ $.Values.broker.image.repository }}:{{ $.Values.broker.image.tag }}"
         imagePullPolicy: {{ $.Values.broker.image.pullPolicy }}
-        command:
-          - sh
-          - mqbroker
+        args:
+          - broker
           - -c
-          - /home/rocketmq/conf/broker.conf
+          - /home/rocketmq/broker.conf
         ports:
         - name: main
           containerPort: 10911
@@ -49,7 +48,7 @@ spec:
         - name: BROKER_NAME
           value: "{{ $group.name }}"
         - name: JAVA_OPT_EXT
-          value: "-Duser.home=/home/rocketmq -Xms256m -Xmx256m -Xmn256m"
+          value: "-Duser.home=/home/rocketmq -Xms256m -Xmx1g -Xmn512m"
         volumeMounts:
         - name: broker-storage
           mountPath: /home/rocketmq/logs
@@ -58,10 +57,14 @@ spec:
           mountPath: /home/rocketmq/store
           subPath: store
         - name: broker-config
-          mountPath: /home/rocketmq/conf/broker.conf
-          subPath: broker.conf
-        resources:
-          {{- toYaml $.Values.broker.resources.master | nindent 10 }}
+          mountPath: /home/rocketmq/broker-base.conf
+          subPath: broker-base.conf
+        - name: broker-config
+          mountPath: /home/rocketmq/rocketmq-5.3.3/bin/docker-entrypoint.sh
+          subPath: docker-entrypoint.sh
+        - name: broker-config
+          mountPath: /home/rocketmq/rocketmq-5.3.3/conf/tools.yml
+          subPath: tools.yml
         livenessProbe:
           tcpSocket:
             port: 10911
@@ -76,6 +79,7 @@ spec:
       - name: broker-config
         configMap:
           name: {{ include "rocketmq.fullname" $ }}-config
+          defaultMode: 493
   {{- if $.Values.broker.persistence.enabled }}
   volumeClaimTemplates:
   - metadata:
